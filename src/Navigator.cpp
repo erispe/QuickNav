@@ -83,15 +83,19 @@ Result typeFolder(Injector *inj, const QString &path, const Options &opts)
         return Result::Aborted;
     setClipboard(target);
     wait(30);
-    if (!opts.keepName) { // keepName already focused and selected the field
+    if (!opts.keepName) {
         inj->tap(KEY_L, true);
         wait(70);
     }
+    // Always replace the whole field: GTK's location entry comes pre-filled with the selected file's path.
+    inj->tap(KEY_A, true);
+    wait(30);
     inj->tap(KEY_V, true);
     wait(150);
 
-    // Read the field back. Some save dialogs (PrusaSlicer) append their file extension to whatever
-    // is typed, which turns the folder into a file name and saves a file instead of navigating.
+    // Read the field back, and never press Enter unless it is exactly the folder. Some save dialogs
+    // (PrusaSlicer) append their file extension, which would save a file instead of opening the folder;
+    // others keep text that was already in the field, which would make a bogus path.
     auto readField = [&] {
         setClipboard(kSentinel);
         wait(30);
@@ -103,16 +107,26 @@ Result typeFolder(Injector *inj, const QString &path, const Options &opts)
     };
     QString text = readField();
     trace(QStringLiteral("field after paste: \"%1\" (wanted \"%2\")").arg(text, target));
-    const bool unexpectedSuffix = text != kSentinel && text.size() > target.size() && text.startsWith(target);
     bool mangled = false;
-    if (unexpectedSuffix) {
-        // Strip the appended suffix again; if it keeps coming back, do not press Enter.
-        inj->tap(KEY_END);
-        for (qsizetype n = text.size() - target.size(); n > 0; --n)
-            inj->tap(KEY_BACKSPACE);
-        wait(120);
+    if (text != kSentinel && text != target) {
+        if (text.size() > target.size() && text.startsWith(target)) {
+            // Strip the appended suffix again.
+            inj->tap(KEY_END);
+            for (qsizetype n = text.size() - target.size(); n > 0; --n)
+                inj->tap(KEY_BACKSPACE);
+            wait(120);
+        } else {
+            // Something else is in there: replace everything once more.
+            setClipboard(target);
+            wait(30);
+            inj->tap(KEY_A, true);
+            wait(30);
+            inj->tap(KEY_V, true);
+            wait(150);
+        }
         text = readField();
-        mangled = text != target;
+        trace(QStringLiteral("field after retry: \"%1\"").arg(text));
+        mangled = text != kSentinel && text != target;
     }
     inj->tap(KEY_END); // drop the selection
     if (mangled) {

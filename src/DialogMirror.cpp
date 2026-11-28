@@ -224,7 +224,9 @@ void DialogMirror::mirror(const QString &dialogId, const QString &fmId, const QS
         Navigator::pause(60 * pct / 100); // keyboard focus follows the activation a moment later
         Navigator::Options opts;
         opts.delayPercent = pct;
-        opts.keepName = true;
+        // A save dialog's name field is also its location field, so keep what is in it. An open dialog's
+        // field only holds the selected file, which would not exist in the new folder anyway.
+        opts.keepName = isSaveDialog(m_windows.value(dialogId));
         opts.valid = [this, dialogId] { return m_active == dialogId; };
         result = Navigator::typeFolder(m_injector, folder, opts);
     }
