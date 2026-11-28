@@ -1,10 +1,18 @@
 # QuickNav
-Middle-click menu of saved/recent folders for Dolphin (and other file managers) and the Plasma desktop. KDE Plasma 6 / Wayland.
+Middle-click menu of saved/recent folders for Dolphin (and other file managers) and the Plasma desktop. 
+Designed for KDE Plasma 6 / Wayland.
+
+### Screenshots
+Example of a small collection of locations
+<img width="415" height="262" alt="QuickNavUI" src="https://github.com/user-attachments/assets/8a4232f2-e052-470b-8525-d15410c600dd" />
 
 ## Build & run
     cmake -B build -G Ninja && cmake --build build                  # build command
     sudo usermod -aG input $USER                                    # Sets the user input group, (needed to see mouse clicks). Run once, then log out/in 
     ./build/quicknav                                                # Tray icon appears; enable autostart in Settings
+
+## Features
+You can enable per-application recent files and folder lists, keeping your work separate per application. A shared list will still be used when in used not in an application (filemanager/desktop)
 
 ## How it works
 - Mouse button presses are read passively from /dev/input (the click still reaches the app).
