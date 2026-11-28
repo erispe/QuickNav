@@ -104,10 +104,14 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     m_fileDialogs = new QCheckBox(tr("Show the menu in open/save dialogs of any application"));
     m_fileDialogs->setChecked(cfg.showInFileDialogs);
     m_fileDialogs->setToolTip(tr("Detects file pickers by their title (\"Save As\", \"Open File\", \"Browse for folder\"…)."));
-    m_mirror = new QCheckBox(tr("Experimental: open/save dialogs follow the file manager folder you click"));
-    m_mirror->setChecked(cfg.mirrorDialogs);
-    m_mirror->setToolTip(tr("While an open/save dialog is present, clicking a file manager window (or browsing in it) switches the dialog to "
-                            "that folder. QuickNav briefly focuses the dialog to do this, then returns to the file manager."));
+    const QString mirrorTip = tr("While such a dialog is present, clicking a file manager window (or browsing in it) switches the dialog to "
+                                 "that folder. QuickNav briefly focuses the dialog to do this, then returns to the file manager.");
+    m_mirrorSave = new QCheckBox(tr("Experimental: save dialogs follow the file manager folder you click"));
+    m_mirrorSave->setChecked(cfg.mirrorSave);
+    m_mirrorSave->setToolTip(mirrorTip);
+    m_mirrorOpen = new QCheckBox(tr("Experimental: open dialogs follow the file manager folder you click"));
+    m_mirrorOpen->setChecked(cfg.mirrorOpen);
+    m_mirrorOpen->setToolTip(mirrorTip);
     m_showFolderName = new QCheckBox(tr("Show the folder name in the add button"));
     m_showFolderName->setChecked(cfg.showFolderNameInAdd);
     m_showFolderName->setToolTip(tr("Off: \"Add Current Folder here\". On: \"Add 'Desktop' here\" (the name of the folder being added). "
@@ -141,7 +145,8 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     form->addRow(tr("Open terminal with:"), m_termMod);
     form->addRow(m_desktop);
     form->addRow(m_fileDialogs);
-    form->addRow(m_mirror);
+    form->addRow(m_mirrorSave);
+    form->addRow(m_mirrorOpen);
     form->addRow(tr("Navigation delay:"), m_navDelay);
     form->addRow(m_showFolderName);
     form->addRow(m_autostart);
@@ -379,7 +384,8 @@ void SettingsDialog::applySettings()
     cfg.showOnDesktop = m_desktop->isChecked();
     cfg.navDelayPercent = m_navDelay->value();
     cfg.showInFileDialogs = m_fileDialogs->isChecked();
-    cfg.mirrorDialogs = m_mirror->isChecked();
+    cfg.mirrorSave = m_mirrorSave->isChecked();
+    cfg.mirrorOpen = m_mirrorOpen->isChecked();
     cfg.showFolderNameInAdd = m_showFolderName->isChecked();
     cfg.desktopOpenCommand = m_desktopCmd->text().trimmed();
     cfg.terminalModifier = m_termMod->currentData().toString();

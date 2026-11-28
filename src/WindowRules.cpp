@@ -19,3 +19,10 @@ bool isFileDialog(const PointerInfo &info)
         QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
     return re.match(info.caption).hasMatch();
 }
+
+bool isSaveDialog(const PointerInfo &info)
+{
+    static const QRegularExpression re(QStringLiteral("(?<!\\p{L})(sav|export|spara|exportera)"),
+                                       QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
+    return re.match(info.caption).hasMatch();
+}

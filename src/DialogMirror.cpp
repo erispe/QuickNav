@@ -145,7 +145,7 @@ void DialogMirror::onEvent(const QString &kind, const PointerInfo &w)
             return;
         }
     }
-    if (m_active == w.id && isFileManager(w) && Config::instance().mirrorDialogs) {
+    if (m_active == w.id && isFileManager(w) && (Config::instance().mirrorSave || Config::instance().mirrorOpen)) {
         if (m_working)
             m_resync = true;
         else
@@ -162,6 +162,8 @@ const PointerInfo *DialogMirror::pickDialog(const PointerInfo &fm) const
         const auto w = m_windows.constFind(it.key());
         if (w == m_windows.constEnd() || !isFileDialog(*w))
             continue;
+        if (!(isSaveDialog(*w) ? Config::instance().mirrorSave : Config::instance().mirrorOpen))
+            continue;
         if (w->pid == fm.pid || w->parentId == fm.id || w->parentClass == fm.windowClass)
             continue;
         if (it->stamp > bestStamp) {
@@ -174,7 +176,7 @@ const PointerInfo *DialogMirror::pickDialog(const PointerInfo &fm) const
 
 void DialogMirror::sync()
 {
-    if (!Config::instance().mirrorDialogs || !m_injector->ok())
+    if (!(Config::instance().mirrorSave || Config::instance().mirrorOpen) || !m_injector->ok())
         return;
     const auto fmIt = m_windows.constFind(m_active);
     if (fmIt == m_windows.constEnd() || !isFileManager(*fmIt))

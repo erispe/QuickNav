@@ -2,6 +2,7 @@
 #include "Navigator.h"
 #include "Injector.h"
 
+#include <QDebug>
 #include <QDBusInterface>
 #include <QDBusReply>
 #include <QDir>
@@ -12,6 +13,14 @@
 #include <linux/input-event-codes.h>
 
 namespace Navigator {
+
+// QUICKNAV_DEBUG=1 traces what is read back from the dialog.
+static void trace(const QString &msg)
+{
+    static const bool on = qEnvironmentVariableIsSet("QUICKNAV_DEBUG");
+    if (on)
+        qInfo().noquote() << "nav:" << msg;
+}
 
 static const QString kSentinel = QStringLiteral("\x01quicknav-sentinel");
 
@@ -67,6 +76,7 @@ Result typeFolder(Injector *inj, const QString &path, const Options &opts)
         const QString cur = clipboard().trimmed();
         if (cur != kSentinel && !cur.isEmpty() && !cur.endsWith(QLatin1Char('/')) && !(QDir::isAbsolutePath(cur) && QFileInfo(cur).isDir()))
             name = QFileInfo(cur).fileName();
+        trace(QStringLiteral("field before: \"%1\" -> keep name \"%2\"").arg(cur, name));
     }
 
     if (!valid())
@@ -92,6 +102,7 @@ Result typeFolder(Injector *inj, const QString &path, const Options &opts)
         return clipboard();
     };
     QString text = readField();
+    trace(QStringLiteral("field after paste: \"%1\" (wanted \"%2\")").arg(text, target));
     const bool unexpectedSuffix = text != kSentinel && text.size() > target.size() && text.startsWith(target);
     bool mangled = false;
     if (unexpectedSuffix) {
