@@ -5,10 +5,6 @@ Middle-click menu of saved/recent folders for Dolphin (and other file managers) 
     cmake -B build -G Ninja && cmake --build build                  # build command
     sudo usermod -aG input $USER                                    # Sets the user input group, (needed to see mouse clicks). Run once, then log out/in 
     ./build/quicknav                                                # Tray icon appears; enable autostart in Settings
-    pkill -x quicknav; setsid ./build/quicknav >/dev/null 2>&1 &    # Kill and restart process
-
-## Query window classes
-	qdbus6 org.kde.KWin /KWin org.kde.KWin.queryWindowInfo          # Run it and click the dialog/window you want to find the class of.
 
 ## How it works
 - Mouse button presses are read passively from /dev/input (the click still reaches the app).
@@ -18,9 +14,20 @@ Middle-click menu of saved/recent folders for Dolphin (and other file managers) 
   (Ctrl+L, paste/copy path) through a uinput virtual keyboard + Klipper clipboard.
 - Desktop selections run the configurable open command (default `dolphin --new-window`).
 
+## Developer notes
+Useful commands for anyone wanting to help develop and improve the code:
+To kill the process and restart it after building, run
+
+    pkill -x quicknav; setsid ./build/quicknav >/dev/null 2>&1 &
+    
+To get info about an application such as the window class, run this and click on the window or dialog:
+
+    qdbus6 org.kde.KWin /KWin org.kde.KWin.queryWindowInfo      
+This is how I initially detected programs' Save As dialogs, but I went for a broader approach that just looks at window dialog/window titles that contain word combinations like *Save, Open, Save As, Open File...* etc
+
 ## Contributing
 Issues and pull requests are welcome. Window classes and titles of file dialogs that are not detected are
-especially useful (see "Query window classes" above).
+especially useful (see "Developer notes" above).
 
 ## License
 QuickNav is free software, licensed under the [GNU General Public License v3.0 or later](LICENSE).
