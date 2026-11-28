@@ -2,8 +2,6 @@
 Middle-click menu of saved/recent folders for Dolphin (and other file managers) and the Plasma desktop. 
 Designed for KDE Plasma 6 / Wayland.
 
-### Screenshots
-Example of a small collection of locations
 <img width="415" height="262" alt="QuickNavUI" src="https://github.com/user-attachments/assets/8a4232f2-e052-470b-8525-d15410c600dd" />
 
 ## Build & run
