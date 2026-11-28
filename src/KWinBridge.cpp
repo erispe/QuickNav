@@ -59,11 +59,13 @@ void KWinBridge::query()
     comp.asyncCall(QStringLiteral("invokeShortcut"), QStringLiteral("QuickNavQuery"));
 }
 
-void KWinBridge::Report(const QString &json)
+static PointerInfo parseInfo(const QJsonObject &o)
 {
-    const QJsonObject o = QJsonDocument::fromJson(json.toUtf8()).object();
     PointerInfo info;
     info.pos = QPoint(o[QStringLiteral("x")].toInt(), o[QStringLiteral("y")].toInt());
+    info.id = o[QStringLiteral("id")].toString();
+    info.pid = o[QStringLiteral("pid")].toInteger();
+    info.parentId = o[QStringLiteral("parentId")].toString();
     info.windowClass = o[QStringLiteral("cls")].toString().toLower();
     info.caption = o[QStringLiteral("caption")].toString();
     info.parentClass = o[QStringLiteral("parentCls")].toString().toLower();
@@ -71,5 +73,28 @@ void KWinBridge::Report(const QString &json)
     info.dialog = o[QStringLiteral("dialog")].toBool();
     info.transient = o[QStringLiteral("transient")].toBool();
     info.other = o[QStringLiteral("other")].toBool();
-    emit pointerInfo(info);
+    return info;
+}
+
+void KWinBridge::Report(const QString &json)
+{
+    emit pointerInfo(parseInfo(QJsonDocument::fromJson(json.toUtf8()).object()));
+}
+
+void KWinBridge::WindowEvent(const QString &json)
+{
+    const QJsonObject o = QJsonDocument::fromJson(json.toUtf8()).object();
+    emit windowEvent(o[QStringLiteral("event")].toString(), parseInfo(o));
+}
+
+QString KWinBridge::TakeCommand()
+{
+    return std::exchange(m_command, QString());
+}
+
+void KWinBridge::activate(const QString &windowId)
+{
+    m_command = QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("op"), QStringLiteral("activate")}, {QStringLiteral("id"), windowId}}).toJson(QJsonDocument::Compact));
+    QDBusInterface comp(QStringLiteral("org.kde.kglobalaccel"), QStringLiteral("/component/kwin"), QStringLiteral("org.kde.kglobalaccel.Component"));
+    comp.asyncCall(QStringLiteral("invokeShortcut"), QStringLiteral("QuickNavCommand"));
 }

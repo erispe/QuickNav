@@ -104,12 +104,35 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     m_fileDialogs = new QCheckBox(tr("Show the menu in open/save dialogs of any application"));
     m_fileDialogs->setChecked(cfg.showInFileDialogs);
     m_fileDialogs->setToolTip(tr("Detects file pickers by their title (\"Save As\", \"Open File\", \"Browse for folder\"…)."));
+    const QString mirrorTip = tr("While such a dialog is present, clicking a file manager window (or browsing in it) switches the dialog to "
+                                 "that folder. QuickNav briefly focuses the dialog to do this, then returns to the file manager.");
+    m_mirrorSave = new QCheckBox(tr("'Save' dialogs follow the file manager folder you click"));
+    m_mirrorSave->setChecked(cfg.mirrorSave);
+    m_mirrorSave->setToolTip(mirrorTip);
+    m_mirrorOpen = new QCheckBox(tr("'Open' dialogs follow the file manager folder you click"));
+    m_mirrorOpen->setChecked(cfg.mirrorOpen);
+    m_mirrorOpen->setToolTip(mirrorTip);
     m_showFolderName = new QCheckBox(tr("Show the folder name in the add button"));
     m_showFolderName->setChecked(cfg.showFolderNameInAdd);
     m_showFolderName->setToolTip(tr("Off: \"Add Current Folder here\". On: \"Add 'Desktop' here\" (the name of the folder being added). "
                                     "The name is only known up front on the desktop; file managers always show the generic text."));
     m_desktopCmd = new QLineEdit(cfg.desktopOpenCommand);
     m_desktopCmd->setToolTip(tr("Command used to open a folder from the desktop; the path is appended."));
+    m_termMod = new QComboBox;
+    const QList<QPair<QString, QString>> mods = {{tr("Shift"), QStringLiteral("shift")}, {tr("Ctrl"), QStringLiteral("ctrl")},
+                                                 {tr("Alt"), QStringLiteral("alt")}, {tr("Meta"), QStringLiteral("meta")},
+                                                 {tr("Disabled"), QStringLiteral("none")}};
+    for (const auto &m : mods)
+        m_termMod->addItem(m.first, m.second);
+    m_termMod->setCurrentIndex(qMax(0, m_termMod->findData(cfg.terminalModifier)));
+    m_termMod->setToolTip(tr("Hold this key while clicking a folder in a QuickNav menu to open a terminal there instead."));
+    m_termCmd = new QLineEdit(cfg.terminalCommand);
+    m_termCmd->setToolTip(tr("Terminal command; %1 is replaced by the folder (appended if missing).").arg(QStringLiteral("%f")));
+    m_wrapper = new QLineEdit(cfg.launchWrapper);
+    m_wrapper->setPlaceholderText(tr("(start programs directly)"));
+    m_wrapper->setToolTip(tr("Prefix for programs QuickNav starts (the terminal and the desktop open command). The default runs them through "
+                             "the systemd user manager so they get your session's environment (shell, PATH...) instead of QuickNav's own. "
+                             "%1 is replaced by the working directory. Leave empty to start programs directly.").arg(QStringLiteral("%d")));
     m_autostart = new QCheckBox(tr("Start QuickNav at login"));
     m_autostart->setChecked(QFile::exists(autostartFile()));
     m_fileManagers = new QPlainTextEdit(cfg.fileManagers.join(QLatin1Char('\n')));
@@ -117,18 +140,30 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     m_fileManagers->setToolTip(tr("Window classes (one per line) of file managers the menu should appear in."));
 
     auto *form = new QFormLayout;
+    form->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     form->addRow(tr("Trigger button:"), m_record);
+    form->addRow(tr("Open terminal with:"), m_termMod);
     form->addRow(m_desktop);
     form->addRow(m_fileDialogs);
+    form->addRow(m_mirrorSave);
+    form->addRow(m_mirrorOpen);
     form->addRow(tr("Navigation delay:"), m_navDelay);
     form->addRow(m_showFolderName);
-    form->addRow(tr("Desktop open command:"), m_desktopCmd);
-    form->addRow(tr("File manager window classes:"), m_fileManagers);
     form->addRow(m_autostart);
     auto *general = new QWidget;
     general->setLayout(form);
 
+    auto *advForm = new QFormLayout;
+    advForm->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    advForm->addRow(tr("Desktop open command:"), m_desktopCmd);
+    advForm->addRow(tr("Terminal command:"), m_termCmd);
+    advForm->addRow(tr("Launch wrapper:"), m_wrapper);
+    advForm->addRow(tr("File manager window classes:"), m_fileManagers);
+    auto *advanced = new QWidget;
+    advanced->setLayout(advForm);
+
     auto *recentForm = new QFormLayout;
+    recentForm->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     recentForm->addRow(tr("Remembered folders:"), m_folderCount);
     recentForm->addRow(tr("Remembered files:"), m_fileCount);
     recentForm->addRow(m_perDesktop);
@@ -142,6 +177,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     auto *tabs = new QTabWidget;
     tabs->addTab(general, tr("General"));
     tabs->addTab(recentBox, tr("Recent files and folders"));
+    tabs->addTab(advanced, tr("Advanced"));
 
     auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Apply | QDialogButtonBox::Cancel);
     connect(bb->button(QDialogButtonBox::Apply), &QPushButton::clicked, this, &SettingsDialog::applySettings);
@@ -348,8 +384,13 @@ void SettingsDialog::applySettings()
     cfg.showOnDesktop = m_desktop->isChecked();
     cfg.navDelayPercent = m_navDelay->value();
     cfg.showInFileDialogs = m_fileDialogs->isChecked();
+    cfg.mirrorSave = m_mirrorSave->isChecked();
+    cfg.mirrorOpen = m_mirrorOpen->isChecked();
     cfg.showFolderNameInAdd = m_showFolderName->isChecked();
     cfg.desktopOpenCommand = m_desktopCmd->text().trimmed();
+    cfg.terminalModifier = m_termMod->currentData().toString();
+    cfg.terminalCommand = m_termCmd->text().trimmed();
+    cfg.launchWrapper = m_wrapper->text().trimmed();
     cfg.fileManagers.clear();
     for (const QString &l : m_fileManagers->toPlainText().split(QLatin1Char('\n'), Qt::SkipEmptyParts))
         cfg.fileManagers << l.trimmed().toLower();

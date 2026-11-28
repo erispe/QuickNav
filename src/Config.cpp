@@ -84,6 +84,11 @@ void Config::load()
     showOnDesktop = o.value(QStringLiteral("showOnDesktop")).toBool(showOnDesktop);
     navDelayPercent = qBound(50, o.value(QStringLiteral("navDelayPercent")).toInt(navDelayPercent), 500);
     showInFileDialogs = o.value(QStringLiteral("showInFileDialogs")).toBool(showInFileDialogs);
+    mirrorSave = o.value(QStringLiteral("mirrorSave")).toBool(mirrorSave);
+    mirrorOpen = o.value(QStringLiteral("mirrorOpen")).toBool(mirrorOpen);
+    terminalModifier = o.value(QStringLiteral("terminalModifier")).toString(terminalModifier);
+    terminalCommand = o.value(QStringLiteral("terminalCommand")).toString(terminalCommand);
+    launchWrapper = o.value(QStringLiteral("launchWrapper")).toString(launchWrapper);
     showFolderNameInAdd = o.value(QStringLiteral("showFolderNameInAdd")).toBool(showFolderNameInAdd);
     desktopOpenCommand = o.value(QStringLiteral("desktopOpenCommand")).toString(desktopOpenCommand);
     if (o.contains(QStringLiteral("fileManagers"))) {
@@ -126,6 +131,11 @@ void Config::save() const
     o[QStringLiteral("showOnDesktop")] = showOnDesktop;
     o[QStringLiteral("navDelayPercent")] = navDelayPercent;
     o[QStringLiteral("showInFileDialogs")] = showInFileDialogs;
+    o[QStringLiteral("mirrorSave")] = mirrorSave;
+    o[QStringLiteral("mirrorOpen")] = mirrorOpen;
+    o[QStringLiteral("terminalModifier")] = terminalModifier;
+    o[QStringLiteral("terminalCommand")] = terminalCommand;
+    o[QStringLiteral("launchWrapper")] = launchWrapper;
     o[QStringLiteral("showFolderNameInAdd")] = showFolderNameInAdd;
     o[QStringLiteral("desktopOpenCommand")] = desktopOpenCommand;
     o[QStringLiteral("fileManagers")] = QJsonArray::fromStringList(fileManagers);

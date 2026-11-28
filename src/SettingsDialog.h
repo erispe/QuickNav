@@ -51,8 +51,13 @@ private:
     QCheckBox *m_desktop;
     QSpinBox *m_navDelay;
     QCheckBox *m_fileDialogs;
+    QCheckBox *m_mirrorSave;
+    QCheckBox *m_mirrorOpen;
     QCheckBox *m_showFolderName;
     QCheckBox *m_autostart;
     QLineEdit *m_desktopCmd;
+    QComboBox *m_termMod;
+    QLineEdit *m_termCmd;
+    QLineEdit *m_wrapper;
     QPlainTextEdit *m_fileManagers;
 };
