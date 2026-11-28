@@ -19,6 +19,7 @@
 #include <QPushButton>
 #include <QSpinBox>
 #include <QStandardPaths>
+#include <QTabWidget>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
@@ -34,7 +35,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
 {
     setWindowTitle(tr("QuickNav Settings"));
     setWindowIcon(QIcon::fromTheme(QStringLiteral("folder-favorites")));
-    resize(620, 640);
+    resize(620, 700);
     Config &cfg = Config::instance();
 
     // --- Saved folders ---
@@ -49,14 +50,16 @@ SettingsDialog::SettingsDialog(QWidget *parent)
 
     auto *addF = new QPushButton(QIcon::fromTheme(QStringLiteral("folder-add")), tr("Add Folder…"));
     auto *addS = new QPushButton(QIcon::fromTheme(QStringLiteral("folder-new")), tr("Add Submenu…"));
+    auto *addSep = new QPushButton(QIcon::fromTheme(QStringLiteral("insert-horizontal-rule")), tr("Add Separator"));
     auto *edit = new QPushButton(QIcon::fromTheme(QStringLiteral("document-edit")), tr("Edit…"));
     auto *rem = new QPushButton(QIcon::fromTheme(QStringLiteral("list-remove")), tr("Remove"));
     connect(addF, &QPushButton::clicked, this, &SettingsDialog::addFolder);
     connect(addS, &QPushButton::clicked, this, &SettingsDialog::addSubmenu);
+    connect(addSep, &QPushButton::clicked, this, &SettingsDialog::addSeparator);
     connect(edit, &QPushButton::clicked, this, &SettingsDialog::editCurrent);
     connect(rem, &QPushButton::clicked, this, &SettingsDialog::removeCurrent);
     auto *btns = new QHBoxLayout;
-    for (auto *b : {addF, addS, edit, rem})
+    for (auto *b : {addF, addS, addSep, edit, rem})
         btns->addWidget(b);
     btns->addStretch();
 
@@ -122,7 +125,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     form->addRow(tr("Desktop open command:"), m_desktopCmd);
     form->addRow(tr("File manager window classes:"), m_fileManagers);
     form->addRow(m_autostart);
-    auto *general = new QGroupBox(tr("General"));
+    auto *general = new QWidget;
     general->setLayout(form);
 
     auto *recentForm = new QFormLayout;
@@ -132,17 +135,22 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     recentForm->addRow(m_perApp);
     recentForm->addRow(m_fullPath);
     recentForm->addRow(m_hidden);
-    auto *recentBox = new QGroupBox(tr("Recent files and folders"));
+    auto *recentBox = new QWidget;
     recentBox->setLayout(recentForm);
 
-    auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    // Tabs instead of stacked boxes: the saved-folders tree gets the room.
+    auto *tabs = new QTabWidget;
+    tabs->addTab(general, tr("General"));
+    tabs->addTab(recentBox, tr("Recent files and folders"));
+
+    auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Apply | QDialogButtonBox::Cancel);
+    connect(bb->button(QDialogButtonBox::Apply), &QPushButton::clicked, this, &SettingsDialog::applySettings);
     connect(bb, &QDialogButtonBox::accepted, this, &SettingsDialog::accept);
     connect(bb, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
     auto *lay = new QVBoxLayout(this);
     lay->addWidget(foldersBox, 1);
-    lay->addWidget(general);
-    lay->addWidget(recentBox);
+    lay->addWidget(tabs);
     lay->addWidget(bb);
 }
 
@@ -190,7 +198,14 @@ QTreeWidgetItem *SettingsDialog::makeItem(const Entry &e) const
     auto *it = new QTreeWidgetItem;
     it->setText(0, e.name);
     it->setData(0, TypeRole, int(e.type));
-    if (e.type == Entry::Submenu) {
+    if (e.type == Entry::Separator) {
+        it->setText(0, tr("──────  separator  ──────"));
+        it->setFlags(it->flags() & ~Qt::ItemIsDropEnabled);
+        QFont f = it->font(0);
+        f.setItalic(true);
+        it->setFont(0, f);
+        it->setForeground(0, Qt::gray);
+    } else if (e.type == Entry::Submenu) {
         it->setIcon(0, QIcon::fromTheme(QStringLiteral("folder-open")));
         it->setFlags(it->flags() | Qt::ItemIsDropEnabled);
     } else {
@@ -219,8 +234,10 @@ QList<Entry> SettingsDialog::readTree(QTreeWidgetItem *parent) const
         QTreeWidgetItem *it = parent->child(i);
         Entry e;
         e.type = Entry::Type(it->data(0, TypeRole).toInt());
-        e.name = it->text(0);
-        if (e.type == Entry::Submenu)
+        e.name = e.type == Entry::Separator ? QString() : it->text(0);
+        if (e.type == Entry::Separator)
+            ;
+        else if (e.type == Entry::Submenu)
             e.children = readTree(it);
         else
             e.path = it->data(0, PathRole).toString();
@@ -270,10 +287,26 @@ void SettingsDialog::addSubmenu()
     m_tree->setCurrentItem(it);
 }
 
+void SettingsDialog::addSeparator()
+{
+    Entry e;
+    e.type = Entry::Separator;
+    QTreeWidgetItem *it = makeItem(e);
+    QTreeWidgetItem *cur = m_tree->currentItem();
+    QTreeWidgetItem *p = insertionParent(m_tree);
+    // Right below the selected item when there is one, so it ends up where you are looking.
+    if (cur && cur != p)
+        p->insertChild(p->indexOfChild(cur) + 1, it);
+    else
+        p->addChild(it);
+    p->setExpanded(true);
+    m_tree->setCurrentItem(it);
+}
+
 void SettingsDialog::editCurrent()
 {
     QTreeWidgetItem *it = m_tree->currentItem();
-    if (!it)
+    if (!it || it->data(0, TypeRole).toInt() == Entry::Separator)
         return;
     bool ok;
     const QString name = QInputDialog::getText(this, tr("Rename"), tr("Name:"), QLineEdit::Normal, it->text(0), &ok).trimmed();
@@ -293,7 +326,8 @@ void SettingsDialog::removeCurrent()
     delete m_tree->currentItem();
 }
 
-void SettingsDialog::accept()
+// Saves everything and tells the app to rebuild; the dialog stays open (Apply) or closes (OK).
+void SettingsDialog::applySettings()
 {
     Config &cfg = Config::instance();
     cfg.entries = readTree(m_tree->invisibleRootItem());
@@ -332,5 +366,10 @@ void SettingsDialog::accept()
         QFile::remove(autostartFile());
     }
     emit applied();
+}
+
+void SettingsDialog::accept()
+{
+    applySettings();
     QDialog::accept();
 }

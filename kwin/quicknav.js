@@ -1,13 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // QuickNav KWin helper: reports what is under the mouse pointer when asked.
 // Triggered by QuickNav via the global shortcut "QuickNavQuery" (kglobalaccel invokeShortcut).
+// Screen-covering overlays that are not real windows to the user (e.g. Spectacle's region-recording
+// frame): they sit on top of everything but let the pointer through, so the window under the pointer
+// is the one below them. A genuinely fullscreen app does not skip the taskbar, so it is not matched.
+function isOverlay(w) {
+    if (w.desktopWindow) return false;
+    var o = w.output ? w.output.geometry : null;
+    if (!o) return false;
+    var g = w.frameGeometry;
+    var covers = g.width >= o.width * 0.95 && g.height >= o.height * 0.95;
+    if (!covers) return false;
+    var cls = String(w.resourceClass || "").toLowerCase();
+    return (w.skipTaskbar && w.skipSwitcher) || cls.indexOf("spectacle") >= 0;
+}
+
 registerShortcut("QuickNavQuery", "QuickNav: query pointer", "", function () {
     var p = workspace.cursorPos;
     var list = workspace.stackingOrder;
     var hit = null;
     for (var i = list.length - 1; i >= 0; i--) {
         var w = list[i];
-        if (w.minimized || w.hidden) continue;
+        if (w.minimized || w.hidden || isOverlay(w)) continue;
         var onDesk = w.onAllDesktops || w.desktops.indexOf(workspace.currentDesktop) >= 0;
         if (!onDesk) continue;
         var g = w.frameGeometry;

@@ -188,6 +188,13 @@ static QString addLabel(bool desktop)
     return QObject::tr("Add Current Folder here");
 }
 
+// A separator only where it separates something: not first, and not right after another one.
+static void addSeparator(QMenu *menu)
+{
+    if (!menu->actions().isEmpty() && !menu->actions().last()->isSeparator())
+        menu->addSeparator();
+}
+
 void MenuController::buildEntries(QMenu *menu, const QList<Entry> &list, Context ctx, const QList<int> &indexPath)
 {
     for (int i = 0; i < list.size(); ++i) {
@@ -200,14 +207,15 @@ void MenuController::buildEntries(QMenu *menu, const QList<Entry> &list, Context
             // On the desktop the folder is known, so only offer the button where it is not already listed.
             const bool canAdd = ctx == Context::FileManager || !containsPath(e.children, desktopPath());
             if (canAdd) {
-                if (!e.children.isEmpty())
-                    sub->addSeparator();
+                addSeparator(sub);
                 QAction *add = sub->addAction(QIcon::fromTheme(QStringLiteral("list-add")), addLabel(ctx == Context::Desktop));
                 connect(add, &QAction::triggered, this,
                         [this, ctx, subPath] { QTimer::singleShot(200, this, [this, ctx, subPath] { addCurrentFolder(ctx, subPath); }); });
             } else {
                 sub->setEnabled(!e.children.isEmpty());
             }
+        } else if (e.type == Entry::Separator) {
+            addSeparator(menu);
         } else {
             QAction *a = menu->addAction(folderIcon(), e.name);
             a->setToolTip(e.path);

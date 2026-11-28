@@ -39,6 +39,8 @@ static QJsonArray toJson(const QList<Entry> &list)
         if (e.type == Entry::Submenu) {
             o[QStringLiteral("type")] = QStringLiteral("submenu");
             o[QStringLiteral("children")] = toJson(e.children);
+        } else if (e.type == Entry::Separator) {
+            o[QStringLiteral("type")] = QStringLiteral("separator");
         } else {
             o[QStringLiteral("type")] = QStringLiteral("folder");
             o[QStringLiteral("path")] = e.path;
@@ -58,6 +60,8 @@ static QList<Entry> fromJson(const QJsonArray &arr)
         if (o[QStringLiteral("type")].toString() == QLatin1String("submenu")) {
             e.type = Entry::Submenu;
             e.children = fromJson(o[QStringLiteral("children")].toArray());
+        } else if (o[QStringLiteral("type")].toString() == QLatin1String("separator")) {
+            e.type = Entry::Separator;
         } else {
             e.type = Entry::Folder;
             e.path = o[QStringLiteral("path")].toString();

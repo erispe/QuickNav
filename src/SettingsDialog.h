@@ -28,8 +28,10 @@ private:
     QTreeWidgetItem *makeItem(const Entry &e) const;
     void addFolder();
     void addSubmenu();
+    void addSeparator();
     void editCurrent();
     void removeCurrent();
+    void applySettings();
     void accept() override;
 
     QTreeWidget *m_tree;
