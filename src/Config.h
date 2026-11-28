@@ -28,8 +28,8 @@ public:
     bool showOnDesktop = true;
     int navDelayPercent = 100;          // scales the waits used when driving a file manager/dialog
     bool showInFileDialogs = true;      // open/save dialogs of any application
-    bool mirrorSave = false;            // experimental: save dialogs follow the file manager you click
-    bool mirrorOpen = false;            // experimental: open dialogs follow the file manager you click
+    bool mirrorSave = false;            // save dialogs follow the file manager you click
+    bool mirrorOpen = false;            // open dialogs follow the file manager you click
     QString terminalModifier = QStringLiteral("shift"); // held while clicking a folder: shift, ctrl, alt, meta or none
     QString terminalCommand = QStringLiteral("konsole --workdir %f"); // %f = folder
     // Prefix for programs QuickNav starts (terminal, desktop open command), so they get the session's

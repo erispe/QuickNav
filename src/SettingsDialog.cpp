@@ -106,10 +106,10 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     m_fileDialogs->setToolTip(tr("Detects file pickers by their title (\"Save As\", \"Open File\", \"Browse for folder\"…)."));
     const QString mirrorTip = tr("While such a dialog is present, clicking a file manager window (or browsing in it) switches the dialog to "
                                  "that folder. QuickNav briefly focuses the dialog to do this, then returns to the file manager.");
-    m_mirrorSave = new QCheckBox(tr("Experimental: save dialogs follow the file manager folder you click"));
+    m_mirrorSave = new QCheckBox(tr("Save dialogs follow the file manager folder you click"));
     m_mirrorSave->setChecked(cfg.mirrorSave);
     m_mirrorSave->setToolTip(mirrorTip);
-    m_mirrorOpen = new QCheckBox(tr("Experimental: open dialogs follow the file manager folder you click"));
+    m_mirrorOpen = new QCheckBox(tr("Open dialogs follow the file manager folder you click"));
     m_mirrorOpen->setChecked(cfg.mirrorOpen);
     m_mirrorOpen->setToolTip(mirrorTip);
     m_showFolderName = new QCheckBox(tr("Show the folder name in the add button"));

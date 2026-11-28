@@ -10,7 +10,7 @@
 class Injector;
 class QEventLoop;
 
-// Experimental: while an open/save dialog exists, clicking on (or browsing in) a file manager window
+// While an open/save dialog exists, clicking on (or browsing in) a file manager window
 // switches the dialog to the folder that file manager shows.
 //
 // Dialogs can only be driven by keyboard, so for each switch the dialog is focused through the KWin
