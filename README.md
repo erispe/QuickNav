@@ -1,6 +1,5 @@
 # QuickNav
-Middle-click menu of saved/recent folders for Dolphin (and other file managers) and the Plasma desktop. 
-Designed for KDE Plasma 6 / Wayland.
+QuickNav is a small quality of life tool that lets you bookmark folders to quickly browse to them by opening the menu in any folder or desktop context. Default key is middle mouse click but can easily be customized along with a lot of other options. QuickNav is inspired by DirectFolders for Windows. Designed for Dolphin (and other file managers) and KDE Plasma 6 / Wayland environment.
 
 <img width="415" height="262" alt="QuickNavUI" src="https://github.com/user-attachments/assets/8a4232f2-e052-470b-8525-d15410c600dd" />
 
