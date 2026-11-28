@@ -1,0 +1,5 @@
+<RCC>
+  <qresource prefix="/">
+    <file alias="quicknav.js">kwin/quicknav.js</file>
+  </qresource>
+</RCC>

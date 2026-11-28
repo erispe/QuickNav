@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=QuickNav
+Comment=Middle-click folder menu for file managers and the desktop
+Exec=quicknav
+Icon=folder-favorites
+Categories=Utility;FileTools;
