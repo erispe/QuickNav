@@ -13,7 +13,7 @@ Designed for KDE Plasma 6 / Wayland.
 You can enable per-application recent files and folder lists, keeping your work separate per application. A shared list will still be used when in used not in an application (filemanager/desktop)
 
 ### Dialogs follow your file manager
-Enable *"save dialogs follow…"* and/or *"open dialogs follow…"* in Settings → General (each kind has its own switch).
+Enable *"'Save' dialogs follow…"* and/or *"'Open' dialogs follow…"* in Settings → General (each kind has its own switch).
 While such a dialog is present, clicking a Dolphin window (or browsing to another folder in it) switches the
 dialog to that folder. Your workflow: *"I already have the target directory open, so when an application asks me to
 save, I just click on it and the save dialog changes."*
