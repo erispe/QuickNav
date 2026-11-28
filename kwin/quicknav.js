@@ -42,3 +42,54 @@ registerShortcut("QuickNavQuery", "QuickNav: query pointer", "", function () {
     }
     callDBus("org.quicknav.QuickNav", "/QuickNav", "org.quicknav.QuickNav", "Report", JSON.stringify(info));
 });
+
+// ---- Window events: lets QuickNav mirror a file manager's folder into open/save dialogs ----
+// Every window is described the same way; QuickNav decides which ones are file managers / dialogs.
+function describe(w, kind) {
+    var o = { event: kind, id: String(w.internalId), pid: w.pid || 0, cls: String(w.resourceClass || ""), caption: String(w.caption || ""),
+              dialog: !!w.dialog, transient: !!w.transient, desktop: !!w.desktopWindow, parentCls: "", parentId: "",
+              other: !w.desktopWindow && !w.normalWindow && !w.dialog };
+    if (w.transientFor) {
+        o.parentCls = String(w.transientFor.resourceClass || "");
+        o.parentId = String(w.transientFor.internalId);
+    }
+    return o;
+}
+
+function send(w, kind) {
+    callDBus("org.quicknav.QuickNav", "/QuickNav", "org.quicknav.QuickNav", "WindowEvent", JSON.stringify(describe(w, kind)));
+}
+
+// Only the focused window's title matters (the user is browsing in it), so a busy background
+// window (a browser tab loading...) costs nothing.
+function watch(w) {
+    w.captionChanged.connect(function () {
+        if (workspace.activeWindow === w) send(w, "caption");
+    });
+}
+
+workspace.windowAdded.connect(function (w) { watch(w); send(w, "added"); });
+workspace.windowRemoved.connect(function (w) { send(w, "removed"); });
+workspace.windowActivated.connect(function (w) { if (w) send(w, "activated"); });
+workspace.windowList().forEach(function (w) { watch(w); send(w, "added"); });
+if (workspace.activeWindow) send(workspace.activeWindow, "activated");
+
+// QuickNav asks for a window to be focused by queueing a command and poking this shortcut
+// (a shortcut cannot carry arguments, so the script pulls the command).
+registerShortcut("QuickNavCommand", "QuickNav: run command", "", function () {
+    callDBus("org.quicknav.QuickNav", "/QuickNav", "org.quicknav.QuickNav", "TakeCommand", function (json) {
+        var cmd;
+        try { cmd = JSON.parse(json); } catch (e) { return; }
+        if (cmd.op !== "activate") return;
+        var list = workspace.windowList();
+        for (var i = 0; i < list.length; i++) {
+            var w = list[i];
+            if (String(w.internalId) !== cmd.id) continue;
+            // Never drag the user to another virtual desktop or restore a minimized window.
+            var here = w.onAllDesktops || w.desktops.indexOf(workspace.currentDesktop) >= 0;
+            if (w.minimized || !here) { send(w, "refused"); return; }
+            workspace.activeWindow = w;
+            return;
+        }
+    });
+});

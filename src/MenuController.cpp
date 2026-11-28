@@ -5,8 +5,11 @@
 #include "Config.h"
 #include "DesktopHistory.h"
 #include "Injector.h"
+#include "Launcher.h"
+#include "Navigator.h"
 #include "Recent.h"
 #include "SettingsDialog.h"
+#include "WindowRules.h"
 
 #include <LayerShellQt/Window>
 
@@ -70,14 +73,6 @@ private:
     }
 };
 
-void pause(int ms)
-{
-    QEventLoop l;
-    QTimer::singleShot(ms, &l, &QEventLoop::quit);
-    l.exec();
-}
-
-const QString kSentinel = QStringLiteral("\x01quicknav-sentinel");
 } // namespace
 
 MenuController::MenuController(Injector *injector, QObject *parent)
@@ -85,36 +80,6 @@ MenuController::MenuController(Injector *injector, QObject *parent)
     , m_injector(injector)
     , m_history(new DesktopHistory(this))
 {
-}
-
-QString MenuController::clipboard() const
-{
-    QDBusInterface k(QStringLiteral("org.kde.klipper"), QStringLiteral("/klipper"), QStringLiteral("org.kde.klipper.klipper"));
-    QDBusReply<QString> r = k.call(QStringLiteral("getClipboardContents"));
-    return r.isValid() ? r.value() : QString();
-}
-
-void MenuController::setClipboard(const QString &s) const
-{
-    QDBusInterface k(QStringLiteral("org.kde.klipper"), QStringLiteral("/klipper"), QStringLiteral("org.kde.klipper.klipper"));
-    k.call(QStringLiteral("setClipboardContents"), s);
-}
-
-// Open/save pickers. The desktop portal's picker is recognised by class. Anything else must be a
-// child window (dialog or transient, so ordinary windows with "Open" in a page title are ignored)
-// whose title starts a word with an open/save-style verb: "Save As", "Save file as:", "Saving
-// document", "Open File", "Browse for folder", "Choose a model to import"...
-static bool isFileDialog(const PointerInfo &info)
-{
-    if (info.windowClass.startsWith(QLatin1String("xdg-desktop-portal")) || info.windowClass.startsWith(QLatin1String("org.freedesktop.impl.portal")))
-        return true;
-    if (!info.dialog && !info.transient)
-        return false;
-    static const QRegularExpression re(
-        QStringLiteral("(?<!\\p{L})(sav|open|brows|upload|choos|select|attach|import|export|load|insert|pick|"
-                       "spara|sparar|öppna|välj|bläddra|ladda|importera|exportera)"),
-        QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
-    return re.match(info.caption).hasMatch();
 }
 
 // The per-application list key for the window the menu was opened over: a file picker is credited to
@@ -219,7 +184,7 @@ void MenuController::buildEntries(QMenu *menu, const QList<Entry> &list, Context
         } else {
             QAction *a = menu->addAction(folderIcon(), e.name);
             a->setToolTip(e.path);
-            connect(a, &QAction::triggered, this, [this, p = e.path, ctx] { navigate(p, ctx); });
+            connect(a, &QAction::triggered, this, [this, p = e.path, ctx] { folderChosen(p, ctx); });
         }
     }
 }
@@ -264,7 +229,7 @@ void MenuController::showMenu(const PointerInfo &info, Context ctx)
     for (const RecentItem &r : folders) {
         QAction *a = recentFolders->addAction(folderIcon(), recentLabel(r.path, cfg.recentFullPath));
         a->setToolTip(r.path);
-        connect(a, &QAction::triggered, this, [this, p = r.path, ctx] { navigate(p, ctx); });
+        connect(a, &QAction::triggered, this, [this, p = r.path, ctx] { folderChosen(p, ctx); });
     }
     recentFolders->setToolTipsVisible(true);
     recentFolders->setEnabled(!folders.isEmpty());
@@ -318,6 +283,34 @@ void MenuController::showMenu(const PointerInfo &info, Context ctx)
     QTimer::singleShot(400, overlay, popup);
 }
 
+void MenuController::folderChosen(const QString &path, Context ctx)
+{
+    const QString m = Config::instance().terminalModifier;
+    const Qt::KeyboardModifiers held = QGuiApplication::keyboardModifiers();
+    const bool term = (m == QLatin1String("shift") && held.testFlag(Qt::ShiftModifier)) || (m == QLatin1String("ctrl") && held.testFlag(Qt::ControlModifier))
+        || (m == QLatin1String("alt") && held.testFlag(Qt::AltModifier)) || (m == QLatin1String("meta") && held.testFlag(Qt::MetaModifier));
+    if (term)
+        openTerminal(path);
+    else
+        navigate(path, ctx);
+}
+
+void MenuController::openTerminal(const QString &path)
+{
+    QStringList parts = QProcess::splitCommand(Config::instance().terminalCommand);
+    if (parts.isEmpty())
+        return;
+    bool placed = false;
+    for (QString &p : parts)
+        if (p.contains(QLatin1String("%f"))) {
+            p.replace(QLatin1String("%f"), path);
+            placed = true;
+        }
+    if (!placed)
+        parts << path;
+    Launcher::start(parts, path);
+}
+
 void MenuController::navigate(const QString &path, Context ctx)
 {
     m_history->noteFolder(path, m_appKey);
@@ -325,88 +318,25 @@ void MenuController::navigate(const QString &path, Context ctx)
         const QStringList parts = QProcess::splitCommand(Config::instance().desktopOpenCommand);
         if (parts.isEmpty())
             return;
-        QProcess::startDetached(parts.first(), parts.mid(1) << path);
+        Launcher::start(QStringList(parts) << path);
         return;
     }
     // Drive the file manager's location bar: Ctrl+L, paste path, Enter.
     const int pct = Config::instance().navDelayPercent;
-    auto wait = [pct](int ms) { pause(ms * pct / 100); };
-    QTimer::singleShot(150 * pct / 100, this, [this, path, wait] {
-        if (!m_injector->ok())
-            return;
-        const QString old = clipboard();
-        // With a trailing slash a save dialog treats the text as a folder to open (typing it by hand works).
-        const QString target = path.endsWith(QLatin1Char('/')) ? path : path + QLatin1Char('/');
-        setClipboard(target);
-        wait(30);
-        m_injector->tap(KEY_L, true);
-        wait(70);
-        m_injector->tap(KEY_V, true);
-        wait(150);
-
-        // Read the field back. Some save dialogs (PrusaSlicer) append their file extension to whatever
-        // is typed, which turns the folder into a file name and saves a file instead of navigating.
-        auto readField = [this, wait] {
-            setClipboard(kSentinel);
-            wait(30);
-            m_injector->tap(KEY_A, true);
-            wait(30);
-            m_injector->tap(KEY_C, true);
-            wait(70);
-            return clipboard();
-        };
-        QString text = readField();
-        const bool unexpectedSuffix = text != kSentinel && text.size() > target.size() && text.startsWith(target);
-        bool abort = false;
-        if (unexpectedSuffix) {
-            // Strip the appended suffix again; if it keeps coming back, do not press Enter.
-            m_injector->tap(KEY_END);
-            for (qsizetype n = text.size() - target.size(); n > 0; --n)
-                m_injector->tap(KEY_BACKSPACE);
-            wait(120);
-            text = readField();
-            if (text != target)
-                abort = true;
-        }
-        m_injector->tap(KEY_END); // drop the selection
-        if (abort) {
-            m_injector->tap(KEY_A, true);
-            m_injector->tap(KEY_BACKSPACE); // leave the name field empty rather than a bogus path
-            wait(100);
-            setClipboard(old);
+    QTimer::singleShot(150 * pct / 100, this, [this, path, pct] {
+        Navigator::Options opts;
+        opts.delayPercent = pct;
+        if (Navigator::typeFolder(m_injector, path, opts) == Navigator::Result::NameMangled) {
             if (auto *t = findChild<QSystemTrayIcon *>())
                 t->showMessage(tr("QuickNav"), tr("This dialog changes what is typed in its name field, so QuickNav cannot navigate it."),
                                QSystemTrayIcon::Warning);
-            return;
         }
-        m_injector->tap(KEY_ENTER);
-        wait(200);
-        setClipboard(old);
     });
 }
 
 QString MenuController::fetchCurrentFolder()
 {
-    if (!m_injector->ok())
-        return {};
-    const QString old = clipboard();
-    setClipboard(kSentinel);
-    pause(60);
-    m_injector->tap(KEY_L, true);
-    pause(150);
-    m_injector->tap(KEY_C, true);
-    pause(100);
-    m_injector->tap(KEY_ESC);
-    pause(150);
-    QString got = clipboard().trimmed();
-    setClipboard(old);
-    if (got == kSentinel)
-        return {};
-    if (got.startsWith(QLatin1String("file://")))
-        got = QUrl(got).toLocalFile();
-    if (got.startsWith(QLatin1Char('~')))
-        got = QDir::homePath() + got.mid(1);
-    return QFileInfo(got).isDir() ? QDir::cleanPath(got) : QString();
+    return Navigator::readLocationBar(m_injector);
 }
 
 void MenuController::addCurrentFolder(Context ctx, const std::optional<QList<int>> &submenu)

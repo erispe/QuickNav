@@ -28,6 +28,12 @@ public:
     bool showOnDesktop = true;
     int navDelayPercent = 100;          // scales the waits used when driving a file manager/dialog
     bool showInFileDialogs = true;      // open/save dialogs of any application
+    bool mirrorDialogs = false;         // experimental: open/save dialogs follow the file manager you click
+    QString terminalModifier = QStringLiteral("shift"); // held while clicking a folder: shift, ctrl, alt, meta or none
+    QString terminalCommand = QStringLiteral("konsole --workdir %f"); // %f = folder
+    // Prefix for programs QuickNav starts (terminal, desktop open command), so they get the session's
+    // environment rather than QuickNav's own. %d = working directory. Empty = start them directly.
+    QString launchWrapper = QStringLiteral("systemd-run --user --collect --quiet --working-directory=%d");
     bool showFolderNameInAdd = false;   // "Add 'Desktop' here" instead of "Add Current Folder here"
     QString desktopOpenCommand = QStringLiteral("dolphin --new-window");
     QStringList fileManagers;           // lower-case window classes

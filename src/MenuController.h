@@ -27,10 +27,10 @@ private:
     void buildEntries(QMenu *menu, const QList<struct Entry> &list, Context ctx, const QList<int> &indexPath = {});
     QString appKeyFor(const PointerInfo &info) const;
     void navigate(const QString &path, Context ctx);
+    void folderChosen(const QString &path, Context ctx); // navigate, or open a terminal if the modifier is held
+    void openTerminal(const QString &path);
     void addCurrentFolder(Context ctx, const std::optional<QList<int>> &submenu = std::nullopt);
     QString fetchCurrentFolder();
-    QString clipboard() const;
-    void setClipboard(const QString &s) const;
 
     Injector *m_injector;
     DesktopHistory *m_history;

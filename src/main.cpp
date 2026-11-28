@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Config.h"
+#include "DialogMirror.h"
 #include "Injector.h"
 #include "InputWatcher.h"
 #include "KWinBridge.h"
@@ -23,13 +24,14 @@ int main(int argc, char **argv)
     Config::instance().load();
 
     KWinBridge bridge;
+    Injector injector;
+    MenuController controller(&injector);
+    DialogMirror mirror(&bridge, &injector);
+    // Start last: the KWin script announces the existing windows as soon as it loads.
     if (!bridge.start()) {
         QTextStream(stderr) << "quicknav: already running, or KWin scripting is unavailable\n";
         return 1;
     }
-
-    Injector injector;
-    MenuController controller(&injector);
     InputWatcher watcher;
     watcher.setButton(Config::instance().button);
 
@@ -44,6 +46,7 @@ int main(int argc, char **argv)
     trayMenu.addAction(QIcon::fromTheme(QStringLiteral("application-exit")), QObject::tr("Quit"), &app, &QApplication::quit);
     tray.setContextMenu(&trayMenu);
     tray.show();
+    QObject::connect(&mirror, &DialogMirror::problem, &tray, [&tray](const QString &m) { tray.showMessage(QStringLiteral("QuickNav"), m, QSystemTrayIcon::Warning); });
 
     if (watcher.deviceCount() == 0)
         tray.showMessage(QStringLiteral("QuickNav"),

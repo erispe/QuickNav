@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "Navigator.h"
+#include "Injector.h"
+
+#include <QDBusInterface>
+#include <QDBusReply>
+#include <QDir>
+#include <QEventLoop>
+#include <QFileInfo>
+#include <QTimer>
+#include <QUrl>
+#include <linux/input-event-codes.h>
+
+namespace Navigator {
+
+static const QString kSentinel = QStringLiteral("\x01quicknav-sentinel");
+
+QString clipboard()
+{
+    QDBusInterface k(QStringLiteral("org.kde.klipper"), QStringLiteral("/klipper"), QStringLiteral("org.kde.klipper.klipper"));
+    QDBusReply<QString> r = k.call(QStringLiteral("getClipboardContents"));
+    return r.isValid() ? r.value() : QString();
+}
+
+void setClipboard(const QString &s)
+{
+    QDBusInterface k(QStringLiteral("org.kde.klipper"), QStringLiteral("/klipper"), QStringLiteral("org.kde.klipper.klipper"));
+    k.call(QStringLiteral("setClipboardContents"), s);
+}
+
+void pause(int ms)
+{
+    QEventLoop l;
+    QTimer::singleShot(ms, &l, &QEventLoop::quit);
+    l.exec();
+}
+
+Result typeFolder(Injector *inj, const QString &path, const Options &opts)
+{
+    if (!inj->ok())
+        return Result::NoInput;
+    auto wait = [&](int ms) { pause(ms * opts.delayPercent / 100); };
+    auto valid = [&] { return !opts.valid || opts.valid(); };
+
+    struct RestoreClipboard {
+        QString old = clipboard();
+        ~RestoreClipboard() { setClipboard(old); }
+    } restore;
+
+    // With a trailing slash a save dialog treats the text as a folder to open (typing it by hand works).
+    const QString target = path.endsWith(QLatin1Char('/')) ? path : path + QLatin1Char('/');
+
+    // The name field of a save dialog is also its location field, so pasting the folder would throw away
+    // a name the user (or the application) already put there. Read it first, restore it afterwards.
+    QString name;
+    if (opts.keepName) {
+        if (!valid())
+            return Result::Aborted;
+        setClipboard(kSentinel);
+        wait(30);
+        inj->tap(KEY_L, true);
+        wait(70);
+        inj->tap(KEY_A, true);
+        wait(30);
+        inj->tap(KEY_C, true);
+        wait(70);
+        const QString cur = clipboard().trimmed();
+        if (cur != kSentinel && !cur.isEmpty() && !cur.endsWith(QLatin1Char('/')) && !(QDir::isAbsolutePath(cur) && QFileInfo(cur).isDir()))
+            name = QFileInfo(cur).fileName();
+    }
+
+    if (!valid())
+        return Result::Aborted;
+    setClipboard(target);
+    wait(30);
+    if (!opts.keepName) { // keepName already focused and selected the field
+        inj->tap(KEY_L, true);
+        wait(70);
+    }
+    inj->tap(KEY_V, true);
+    wait(150);
+
+    // Read the field back. Some save dialogs (PrusaSlicer) append their file extension to whatever
+    // is typed, which turns the folder into a file name and saves a file instead of navigating.
+    auto readField = [&] {
+        setClipboard(kSentinel);
+        wait(30);
+        inj->tap(KEY_A, true);
+        wait(30);
+        inj->tap(KEY_C, true);
+        wait(70);
+        return clipboard();
+    };
+    QString text = readField();
+    const bool unexpectedSuffix = text != kSentinel && text.size() > target.size() && text.startsWith(target);
+    bool mangled = false;
+    if (unexpectedSuffix) {
+        // Strip the appended suffix again; if it keeps coming back, do not press Enter.
+        inj->tap(KEY_END);
+        for (qsizetype n = text.size() - target.size(); n > 0; --n)
+            inj->tap(KEY_BACKSPACE);
+        wait(120);
+        text = readField();
+        mangled = text != target;
+    }
+    inj->tap(KEY_END); // drop the selection
+    if (mangled) {
+        inj->tap(KEY_A, true);
+        inj->tap(KEY_BACKSPACE); // leave the name field empty rather than a bogus path
+        wait(100);
+        return Result::NameMangled;
+    }
+    if (!valid())
+        return Result::Aborted;
+    inj->tap(KEY_ENTER);
+    wait(200);
+
+    if (!name.isEmpty() && valid()) {
+        setClipboard(name);
+        wait(30);
+        inj->tap(KEY_L, true);
+        wait(70);
+        inj->tap(KEY_V, true);
+        wait(60);
+        inj->tap(KEY_END);
+    }
+    return Result::Ok;
+}
+
+QString readLocationBar(Injector *inj)
+{
+    if (!inj->ok())
+        return {};
+    struct RestoreClipboard {
+        QString old = clipboard();
+        ~RestoreClipboard() { setClipboard(old); }
+    } restore;
+    setClipboard(kSentinel);
+    pause(60);
+    inj->tap(KEY_L, true);
+    pause(150);
+    inj->tap(KEY_C, true);
+    pause(100);
+    inj->tap(KEY_ESC);
+    pause(150);
+    QString got = clipboard().trimmed();
+    if (got == kSentinel)
+        return {};
+    if (got.startsWith(QLatin1String("file://")))
+        got = QUrl(got).toLocalFile();
+    if (got.startsWith(QLatin1Char('~')))
+        got = QDir::homePath() + got.mid(1);
+    return QFileInfo(got).isDir() ? QDir::cleanPath(got) : QString();
+}
+
+} // namespace Navigator

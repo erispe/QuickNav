@@ -14,7 +14,7 @@ Injector::Injector(QObject *parent)
     if (m_fd < 0)
         return;
     ioctl(m_fd, UI_SET_EVBIT, EV_KEY);
-    for (int k : {KEY_LEFTCTRL, KEY_L, KEY_C, KEY_V, KEY_ENTER, KEY_ESC})
+    for (int k : {KEY_LEFTCTRL, KEY_L, KEY_A, KEY_C, KEY_V, KEY_END, KEY_BACKSPACE, KEY_ENTER, KEY_ESC})
         ioctl(m_fd, UI_SET_KEYBIT, k);
     uinput_setup us{};
     us.id.bustype = BUS_VIRTUAL;

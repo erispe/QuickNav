@@ -18,6 +18,10 @@ add_executable(quicknav
     src/KWinBridge.cpp
     src/Recent.cpp
     src/MenuController.cpp
+    src/Navigator.cpp
+    src/Launcher.cpp
+    src/WindowRules.cpp
+    src/DialogMirror.cpp
     src/SettingsDialog.cpp
     src/AddFolderDialog.cpp
     resources.qrc
