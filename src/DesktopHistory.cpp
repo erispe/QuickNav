@@ -55,7 +55,7 @@ void DesktopHistory::backfillApps()
         if (QFileInfo(dir).isDir())
             cfg.rememberApp(true, dir, key);
     }
-    cfg.save();
+    cfg.saveRecents();
 }
 
 void DesktopHistory::onChanged()
@@ -85,12 +85,12 @@ void DesktopHistory::onChanged()
         if (QFileInfo(dir).isDir())
             cfg.remember(true, dir, desk, app);
     }
-    cfg.save();
+    cfg.saveRecents();
 }
 
 void DesktopHistory::noteFolder(const QString &path, const QString &app)
 {
     Config &cfg = Config::instance();
     cfg.remember(true, path, currentDesktop(), app);
-    cfg.save();
+    cfg.saveRecents();
 }
