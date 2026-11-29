@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <QHash>
+#include <QJsonObject>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -19,7 +20,8 @@ public:
     static Config &instance();
 
     void load();
-    void save() const;
+    void save() const;          // settings + saved folders -> config.json, recents -> state file
+    void saveRecents() const;   // recents only
 
     QList<Entry> entries;
     int button = 0x112;                 // BTN_MIDDLE
@@ -59,4 +61,6 @@ public:
 
 private:
     static QString filePath();
+    static QString statePath();   // ~/.local/state/quicknav/recents.json
+    void loadRecents(const QJsonObject &o);
 };

@@ -6,6 +6,7 @@
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QFileInfo>
 #include <QJsonObject>
 #include <QSaveFile>
 #include <QStandardPaths>
@@ -19,6 +20,11 @@ Config &Config::instance()
 QString Config::filePath()
 {
     return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/quicknav/config.json");
+}
+
+QString Config::statePath()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + QStringLiteral("/quicknav/recents.json");
 }
 
 QStringList Config::defaultFileManagers()
@@ -71,13 +77,45 @@ static QList<Entry> fromJson(const QJsonArray &arr)
     return list;
 }
 
+void Config::loadRecents(const QJsonObject &o)
+{
+    auto readMap = [&o](const char *key, QHash<QString, QStringList> &map) {
+        map.clear();
+        const QJsonObject m = o.value(QLatin1String(key)).toObject();
+        for (auto it = m.begin(); it != m.end(); ++it) {
+            QStringList l;
+            for (const QJsonValue &v : it.value().toArray())
+                l << v.toString();
+            map.insert(it.key(), l);
+        }
+    };
+    readMap("deskFiles", deskFiles);
+    readMap("deskFolders", deskFolders);
+    recentFolders.clear();
+    for (const QJsonValue &v : o[QStringLiteral("recentFolders")].toArray())
+        recentFolders << v.toString();
+    recentFiles.clear();
+    for (const QJsonValue &v : o[QStringLiteral("recentFiles")].toArray())
+        recentFiles << v.toString();
+}
+
 void Config::load()
 {
     fileManagers = defaultFileManagers();
     QFile f(filePath());
-    if (!f.open(QIODevice::ReadOnly))
+    QJsonObject o;
+    if (f.open(QIODevice::ReadOnly))
+        o = QJsonDocument::fromJson(f.readAll()).object();
+    // Recents live in their own state file. Older versions kept them in config.json: use those
+    // if there is no state file yet (the next save() moves them).
+    QJsonObject r = o;
+    QFile sf(statePath());
+    const bool migrate = !sf.exists() && !o.isEmpty();
+    if (sf.open(QIODevice::ReadOnly))
+        r = QJsonDocument::fromJson(sf.readAll()).object();
+    loadRecents(r);
+    if (o.isEmpty())
         return;
-    const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
     button = o.value(QStringLiteral("button")).toInt(button);
     folderCount = o.value(QStringLiteral("folderCount")).toInt(folderCount);
     fileCount = o.value(QStringLiteral("fileCount")).toInt(fileCount);
@@ -100,25 +138,9 @@ void Config::load()
     perAppRecents = o.value(QStringLiteral("perAppRecents")).toBool(perAppRecents);
     recentHidden = o.value(QStringLiteral("recentHidden")).toBool(recentHidden);
     recentFullPath = o.value(QStringLiteral("recentFullPath")).toBool(recentFullPath);
-    auto readMap = [&o](const char *key, QHash<QString, QStringList> &map) {
-        map.clear();
-        const QJsonObject m = o.value(QLatin1String(key)).toObject();
-        for (auto it = m.begin(); it != m.end(); ++it) {
-            QStringList l;
-            for (const QJsonValue &v : it.value().toArray())
-                l << v.toString();
-            map.insert(it.key(), l);
-        }
-    };
-    readMap("deskFiles", deskFiles);
-    readMap("deskFolders", deskFolders);
-    recentFolders.clear();
-    for (const QJsonValue &v : o[QStringLiteral("recentFolders")].toArray())
-        recentFolders << v.toString();
-    recentFiles.clear();
-    for (const QJsonValue &v : o[QStringLiteral("recentFiles")].toArray())
-        recentFiles << v.toString();
     entries = fromJson(o[QStringLiteral("entries")].toArray());
+    if (migrate)
+        save(); // moves the recents out of config.json
 }
 
 void Config::save() const
@@ -143,6 +165,19 @@ void Config::save() const
     o[QStringLiteral("perAppRecents")] = perAppRecents;
     o[QStringLiteral("recentHidden")] = recentHidden;
     o[QStringLiteral("recentFullPath")] = recentFullPath;
+    o[QStringLiteral("entries")] = toJson(entries);
+    QSaveFile f(filePath());
+    if (f.open(QIODevice::WriteOnly)) {
+        f.write(QJsonDocument(o).toJson());
+        f.commit();
+    }
+    saveRecents();
+}
+
+void Config::saveRecents() const
+{
+    QDir().mkpath(QFileInfo(statePath()).absolutePath());
+    QJsonObject o;
     auto writeMap = [&o](const char *key, const QHash<QString, QStringList> &map) {
         QJsonObject m;
         for (auto it = map.begin(); it != map.end(); ++it)
@@ -153,8 +188,7 @@ void Config::save() const
     writeMap("deskFolders", deskFolders);
     o[QStringLiteral("recentFolders")] = QJsonArray::fromStringList(recentFolders);
     o[QStringLiteral("recentFiles")] = QJsonArray::fromStringList(recentFiles);
-    o[QStringLiteral("entries")] = toJson(entries);
-    QSaveFile f(filePath());
+    QSaveFile f(statePath());
     if (f.open(QIODevice::WriteOnly)) {
         f.write(QJsonDocument(o).toJson());
         f.commit();
@@ -202,5 +236,5 @@ void Config::rememberApp(bool folder, const QString &path, const QString &app)
 void Config::clearList(bool folders, const QString &desk)
 {
     list(folders, desk).clear();
-    save();
+    saveRecents();
 }
