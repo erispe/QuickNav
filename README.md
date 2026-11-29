@@ -2,12 +2,15 @@
 QuickNav is a small quality of life tool that lets you bookmark folders to quickly browse to them by opening the menu in any folder or desktop context. Default key is middle mouse click but can easily be customized along with a lot of other options. QuickNav is inspired by DirectFolders for Windows. Designed for Dolphin (and other file managers) and KDE Plasma 6 / Wayland environment.
 
 <img width="415" height="262" alt="QuickNavUI" src="https://github.com/user-attachments/assets/8a4232f2-e052-470b-8525-d15410c600dd" />
+
 ### Recent Folders and Files
 You can enable per-application recent files and folder lists, keeping your work separate per application. A shared list will still be used when in used not in an application (filemanager/desktop)
 By default it makes seperate recent files and folders lists for each virtual desktop, and QuickNav will never open minimized folders or switch desktop on your behalf.
+
 ### Dialogs follow your file manager
 When most applications *Save* and *Open* dialogs are open, you can simply alt-tab to  (or click) an already open folder on your desktop and the Save/Open dialog will follow! 
 Often when working with files you likely have that folder open somewhere already, and pressing Save or Open in a program rarely goes to the correct location immediately.
+
 ### Shift+Click: open a terminal
 The modifier key can be changed in the Settings window.
 
