@@ -73,6 +73,48 @@ private:
     }
 };
 
+// Makes a submenu's own entry clickable: QMenu only ever opens the submenu, so a click (or Enter)
+// on the entry is caught here. Hovering and the arrow keys still open the submenu.
+class SubmenuClick : public QObject {
+public:
+    SubmenuClick(QMenu *parent, QMenu *sub, std::function<void()> chosen)
+        : QObject(sub)
+        , m_parent(parent)
+        , m_sub(sub)
+        , m_chosen(std::move(chosen))
+    {
+        parent->installEventFilter(this);
+        sub->installEventFilter(this); // while it is open, it receives the parent's mouse events first
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *e) override
+    {
+        if (e->type() == QEvent::MouseButtonRelease) {
+            const auto *me = static_cast<QMouseEvent *>(e);
+            const QPoint global = me->globalPosition().toPoint();
+            // A submenu overlapping its parent wins over the entry underneath.
+            if (watched == m_sub && m_sub->rect().contains(m_sub->mapFromGlobal(global)))
+                return false;
+            if (me->button() != Qt::LeftButton || m_parent->actionAt(m_parent->mapFromGlobal(global)) != m_sub->menuAction())
+                return false;
+        } else if (e->type() == QEvent::KeyPress) {
+            const int key = static_cast<QKeyEvent *>(e)->key();
+            if (watched != m_parent || (key != Qt::Key_Return && key != Qt::Key_Enter) || m_parent->activeAction() != m_sub->menuAction())
+                return false;
+        } else {
+            return false;
+        }
+        m_chosen();
+        return true;
+    }
+
+private:
+    QMenu *m_parent;
+    QMenu *m_sub;
+    std::function<void()> m_chosen;
+};
+
 } // namespace
 
 MenuController::MenuController(Injector *injector, QObject *parent)
@@ -140,7 +182,7 @@ static QString folderDisplayName(const QString &path)
 static bool containsPath(const QList<Entry> &list, const QString &path)
 {
     for (const Entry &e : list)
-        if (e.type == Entry::Folder && QDir::cleanPath(e.path) == path)
+        if (!e.path.isEmpty() && QDir::cleanPath(e.path) == path)
             return true;
     return false;
 }
@@ -169,6 +211,15 @@ void MenuController::buildEntries(QMenu *menu, const QList<Entry> &list, Context
             QList<int> subPath = indexPath;
             subPath << i;
             buildEntries(sub, e.children, ctx, subPath);
+            if (!e.path.isEmpty()) {
+                new SubmenuClick(menu, sub, [this, menu, p = e.path, ctx] {
+                    QWidget *root = menu;
+                    while (auto *up = qobject_cast<QMenu *>(root->parentWidget()))
+                        root = up;
+                    folderChosen(p, ctx);
+                    root->close();
+                });
+            }
             // On the desktop the folder is known, so only offer the button where it is not already listed.
             const bool canAdd = ctx == Context::FileManager || !containsPath(e.children, desktopPath());
             if (canAdd) {
@@ -177,7 +228,7 @@ void MenuController::buildEntries(QMenu *menu, const QList<Entry> &list, Context
                 connect(add, &QAction::triggered, this,
                         [this, ctx, subPath] { QTimer::singleShot(200, this, [this, ctx, subPath] { addCurrentFolder(ctx, subPath); }); });
             } else {
-                sub->setEnabled(!e.children.isEmpty());
+                sub->setEnabled(!e.children.isEmpty() || !e.path.isEmpty());
             }
         } else if (e.type == Entry::Separator) {
             addSeparator(menu);

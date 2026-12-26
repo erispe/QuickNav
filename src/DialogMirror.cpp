@@ -39,9 +39,9 @@ QStringList entryPaths(const QList<Entry> &list)
 {
     QStringList out;
     for (const Entry &e : list) {
-        if (e.type == Entry::Folder)
+        if (!e.path.isEmpty())
             out << e.path;
-        else if (e.type == Entry::Submenu)
+        if (e.type == Entry::Submenu)
             out << entryPaths(e.children);
     }
     return out;

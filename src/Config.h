@@ -6,12 +6,13 @@
 #include <QString>
 #include <QStringList>
 
-// One node of the saved-folders tree: a folder shortcut, a submenu or a separator line.
+// One node of the saved-folders tree: a folder shortcut, a submenu (which may also be a folder
+// shortcut) or a separator line.
 struct Entry {
     enum Type { Folder, Submenu, Separator };
     Type type = Folder;
     QString name;
-    QString path;            // Folder only
+    QString path;            // Folder, and optionally Submenu (empty = plain submenu)
     QList<Entry> children;   // Submenu only
 };
 
