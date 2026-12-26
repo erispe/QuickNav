@@ -7,6 +7,7 @@
 #include <QFormLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPushButton>
 #include <QVBoxLayout>
 
 QList<Entry> *entryListAt(QList<Entry> &root, const QList<int> &indexPath)
@@ -66,13 +67,21 @@ AddFolderDialog::AddFolderDialog(const QString &path, QWidget *parent)
     });
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    connect(buttons, &QDialogButtonBox::accepted, this, [this] {
+    buttons->button(QDialogButtonBox::Ok)->setDefault(true); // Enter adds a plain folder
+    auto *asSubmenu = buttons->addButton(tr("Add as Submenu"), QDialogButtonBox::ActionRole);
+    asSubmenu->setIcon(QIcon::fromTheme(QStringLiteral("folder-new")));
+    asSubmenu->setAutoDefault(false);
+    asSubmenu->setToolTip(tr("Add a submenu that also goes to this folder when clicked."));
+    auto confirm = [this](bool submenu) {
         if (m_target->currentIndex() == m_target->count() - 1 && m_newSubmenu->text().trimmed().isEmpty()) {
             m_newSubmenu->setFocus();
             return;
         }
+        m_asSubmenu = submenu;
         accept();
-    });
+    };
+    connect(buttons, &QDialogButtonBox::accepted, this, [confirm] { confirm(false); });
+    connect(asSubmenu, &QPushButton::clicked, this, [confirm] { confirm(true); });
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
     auto *lay = new QVBoxLayout(this);
@@ -86,7 +95,7 @@ void AddFolderDialog::apply()
 {
     Config &cfg = Config::instance();
     Entry e;
-    e.type = Entry::Folder;
+    e.type = m_asSubmenu ? Entry::Submenu : Entry::Folder;
     e.name = m_name->text().trimmed().isEmpty() ? m_path : m_name->text().trimmed();
     e.path = m_path;
 

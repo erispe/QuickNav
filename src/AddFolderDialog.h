@@ -17,6 +17,7 @@ public:
 private:
     void apply();
     QString m_path;
+    bool m_asSubmenu = false;
     QLineEdit *m_name;
     QComboBox *m_target;
     QLineEdit *m_newSubmenu;

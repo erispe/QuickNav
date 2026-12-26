@@ -4,6 +4,8 @@ A submenu can optionally have a folder (Settings → Add Submenu…, or double-c
 opens the submenu as usual; clicking it (or pressing Enter on it) goes to its folder, and the terminal modifier works
 there too.
 
+**Add Folder to QuickNav** → *Add as Submenu* creates such a submenu from the current folder.
+
 ## Paths
 The config file that holds menus and settings is stored in 
 `~/.config/quicknav/`
