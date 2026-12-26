@@ -28,6 +28,7 @@ private:
     QTreeWidgetItem *makeItem(const Entry &e) const;
     void addFolder();
     void addSubmenu();
+    bool editSubmenu(const QString &title, QString &name, QString &path);
     void addSeparator();
     void editCurrent();
     void removeCurrent();

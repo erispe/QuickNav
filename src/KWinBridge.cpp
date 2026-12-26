@@ -50,6 +50,9 @@ bool KWinBridge::loadScript()
         return false;
     QDBusInterface script(QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting/Script%1").arg(id.value()), QStringLiteral("org.kde.kwin.Script"));
     script.call(QStringLiteral("run"));
+    // Right after unloading a previous copy, run() can miss the new script, leaving it loaded but idle.
+    // start() runs every script that is not running yet.
+    scripting.call(QStringLiteral("start"));
     return true;
 }
 

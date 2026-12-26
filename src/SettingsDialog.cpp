@@ -243,6 +243,8 @@ QTreeWidgetItem *SettingsDialog::makeItem(const Entry &e) const
         it->setForeground(0, Qt::gray);
     } else if (e.type == Entry::Submenu) {
         it->setIcon(0, QIcon::fromTheme(QStringLiteral("folder-open")));
+        it->setText(1, e.path);
+        it->setData(0, PathRole, e.path);
         it->setFlags(it->flags() | Qt::ItemIsDropEnabled);
     } else {
         it->setIcon(0, QIcon::fromTheme(QStringLiteral("folder")));
@@ -271,12 +273,9 @@ QList<Entry> SettingsDialog::readTree(QTreeWidgetItem *parent) const
         Entry e;
         e.type = Entry::Type(it->data(0, TypeRole).toInt());
         e.name = e.type == Entry::Separator ? QString() : it->text(0);
-        if (e.type == Entry::Separator)
-            ;
-        else if (e.type == Entry::Submenu)
+        e.path = it->data(0, PathRole).toString();
+        if (e.type == Entry::Submenu)
             e.children = readTree(it);
-        else
-            e.path = it->data(0, PathRole).toString();
         out.append(e);
     }
     return out;
@@ -309,15 +308,55 @@ void SettingsDialog::addFolder()
     m_tree->setCurrentItem(it);
 }
 
+// Name and optional folder of a submenu. False if cancelled or the name is left empty.
+bool SettingsDialog::editSubmenu(const QString &title, QString &name, QString &path)
+{
+    QDialog d(this);
+    d.setWindowTitle(title);
+    d.setMinimumWidth(420);
+    auto *nameEdit = new QLineEdit(name);
+    auto *pathEdit = new QLineEdit(path);
+    pathEdit->setPlaceholderText(tr("(none: only opens the submenu)"));
+    pathEdit->setToolTip(tr("With a folder set, clicking the submenu itself goes there."));
+    pathEdit->setClearButtonEnabled(true);
+    auto *browse = new QPushButton(QIcon::fromTheme(QStringLiteral("document-open-folder")), tr("Browse…"));
+    connect(browse, &QPushButton::clicked, &d, [&d, nameEdit, pathEdit] {
+        const QString start = pathEdit->text().isEmpty() ? QDir::homePath() : pathEdit->text();
+        const QString dir = QFileDialog::getExistingDirectory(&d, tr("Choose folder"), start);
+        if (dir.isEmpty())
+            return;
+        pathEdit->setText(dir);
+        if (nameEdit->text().trimmed().isEmpty())
+            nameEdit->setText(QFileInfo(dir).fileName().isEmpty() ? dir : QFileInfo(dir).fileName());
+    });
+    auto *pathRow = new QHBoxLayout;
+    pathRow->addWidget(pathEdit);
+    pathRow->addWidget(browse);
+    auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    connect(bb, &QDialogButtonBox::accepted, &d, &QDialog::accept);
+    connect(bb, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+    auto *form = new QFormLayout(&d);
+    form->addRow(tr("Name:"), nameEdit);
+    form->addRow(tr("Folder (optional):"), pathRow);
+    form->addRow(bb);
+
+    if (d.exec() != QDialog::Accepted || nameEdit->text().trimmed().isEmpty())
+        return false;
+    name = nameEdit->text().trimmed();
+    path = pathEdit->text().trimmed();
+    if (path == QLatin1String("~") || path.startsWith(QLatin1String("~/")))
+        path.replace(0, 1, QDir::homePath());
+    if (!path.isEmpty())
+        path = QDir::cleanPath(path);
+    return true;
+}
+
 void SettingsDialog::addSubmenu()
 {
-    bool ok;
-    const QString name = QInputDialog::getText(this, tr("New submenu"), tr("Submenu name:"), QLineEdit::Normal, QString(), &ok).trimmed();
-    if (!ok || name.isEmpty())
-        return;
     Entry e;
     e.type = Entry::Submenu;
-    e.name = name;
+    if (!editSubmenu(tr("New submenu"), e.name, e.path))
+        return;
     QTreeWidgetItem *it = makeItem(e);
     insertionParent(m_tree)->addChild(it);
     m_tree->setCurrentItem(it);
@@ -344,6 +383,16 @@ void SettingsDialog::editCurrent()
     QTreeWidgetItem *it = m_tree->currentItem();
     if (!it || it->data(0, TypeRole).toInt() == Entry::Separator)
         return;
+    if (it->data(0, TypeRole).toInt() == Entry::Submenu) {
+        QString name = it->text(0);
+        QString path = it->data(0, PathRole).toString();
+        if (editSubmenu(tr("Edit submenu"), name, path)) {
+            it->setText(0, name);
+            it->setText(1, path);
+            it->setData(0, PathRole, path);
+        }
+        return;
+    }
     bool ok;
     const QString name = QInputDialog::getText(this, tr("Rename"), tr("Name:"), QLineEdit::Normal, it->text(0), &ok).trimmed();
     if (ok && !name.isEmpty())
